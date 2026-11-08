@@ -66,7 +66,6 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
     private DisplayManager mDisplays;
     private SecondaryMapPresentation mMapDisplay;
     private boolean mResumed;
-    private boolean mPhoneRumbleWanted;
     private final SurfaceHolder.Callback mVulkanSurfaceCallback = new SurfaceHolder.Callback() {
         @Override public void surfaceCreated(SurfaceHolder holder) { publishVulkanSurface(holder); }
         @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { publishVulkanSurface(holder); }
@@ -283,7 +282,6 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
         }
         boolean want = !pad && touchPref();
         mPad.setControls(want);
-        mPhoneRumbleWanted = want;
         updatePhoneRumble();
         said.append("[PAD] Android: on-screen controls ").append(pad ? "hidden (a controller)" : want ? "shown" : "hidden (the setting)");
         String line = said.toString();
@@ -399,13 +397,14 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
     }
 
     private void updatePhoneRumble() {
-        setPhoneRumbleEnabled(mResumed && mPhoneRumbleWanted
+        setPhoneRumbleEnabled(mResumed
                 && Settings.get(this, "vibration", 1) != 0);
     }
 
     private static boolean sPhoneRumbleEnabled;
     private static int sRumbleAmplitude;
     private static long sRumbleSent;
+    private static int sRumbleLogs;
 
     private static synchronized void setPhoneRumbleEnabled(boolean enabled) {
         sPhoneRumbleEnabled = enabled;
@@ -436,6 +435,9 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
             if (a == 0) v.cancel();
             else v.vibrate(VibrationEffect.createOneShot(10000,
                       v.hasAmplitudeControl() ? a : VibrationEffect.DEFAULT_AMPLITUDE));
+            if (a > 0 && sRumbleLogs++ < 12)
+                Log.i("JSRF", "[RUMBLE] device motor amplitude=" + a
+                        + " amplitudeControl=" + v.hasAmplitudeControl());
             sRumbleAmplitude = a;
             sRumbleSent = now;
         } catch (RuntimeException t) {

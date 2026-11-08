@@ -49,11 +49,11 @@ show `--`; a pending GPU reading shows `…`. Turning both switches off disables
 performance sampling.
 
 “震动” defaults to on and persists in `files/settings` as `vibration=1`.
-With the on-screen controls shown and no controller connected, the game's
-two motor strengths drive the phone vibrator using the stronger motor.
-With a controller connected, SDL drives that controller's motors instead.
-Phone vibration stops when the app pauses, is destroyed, the touch controls
-are hidden, a controller connects, or the vibration option is disabled.
+Player one's two motor strengths drive the phone/device vibrator using the
+stronger motor, with touch controls or a connected controller. Android handhelds
+such as AYN Thor expose built-in buttons as a controller but their motor through
+the device vibrator. SDL also forwards rumble to a controller's own motors.
+Phone vibration stops when the app pauses, is destroyed, or vibration is disabled.
 Long effects renew during input polling; zero strength cancels immediately.
 Phones without amplitude control use Android's default amplitude; devices
 without a vibrator continue without vibration.

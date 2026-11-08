@@ -597,8 +597,7 @@ DWORD xbox_InputGetState(DWORD dwPort, XBOX_INPUT_STATE *pState)
     /* Poll retained strengths: the game sends changes, not every frame. */
     if (dwPort == 0) {
         extern void nv_android_rumble(unsigned lo, unsigned hi);
-        nv_android_rumble(have_pad ? 0 : g_rumble_lo[0],
-                          have_pad ? 0 : g_rumble_hi[0]);
+        nv_android_rumble(g_rumble_lo[0], g_rumble_hi[0]);
     }
 #endif
 
@@ -637,11 +636,11 @@ DWORD xbox_InputSetState(DWORD dwPort, const XBOX_VIBRATION *pVibration)
     c = g_pads[dwPort];
     if (c && !SDL_GameControllerGetAttached(c)) c = NULL;
 #if defined(__ANDROID__)
-    /* No controller: the phone itself, while its on-screen controls are in
-     * use (port/android/jsrf_android.c); a controller's motors otherwise. */
+    /* Mirror player one to the device motor even with a controller. Android
+     * handhelds expose built-in buttons as a pad but the motor as the phone. */
     {
         extern void nv_android_rumble(unsigned lo, unsigned hi);
-        if (dwPort == 0) nv_android_rumble(c ? 0 : pVibration->wLeftMotorSpeed, c ? 0 : pVibration->wRightMotorSpeed);
+        if (dwPort == 0) nv_android_rumble(pVibration->wLeftMotorSpeed, pVibration->wRightMotorSpeed);
     }
 #endif
     g_rumble_lo[dwPort] = pVibration->wLeftMotorSpeed;

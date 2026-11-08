@@ -381,7 +381,7 @@ Java_com_jumatt_jsrfunleashed_JsrfActivity_nativePerformanceStats(JNIEnv *env, j
     return (*env)->NewStringUTF(env, text);
 }
 
-/* ---- vibration: the phone's own, with the on-screen controls ------------
+/* ---- vibration: the device motor, with any input method ----------------
  * Input polling forwards retained strengths. Java throttles changes, renews
  * long effects and serializes lifecycle cancellation with engine requests. */
 void *SDL_AndroidGetJNIEnv(void);
@@ -392,9 +392,13 @@ void nv_android_rumble(unsigned lo, unsigned hi)
     static jclass cls;
     static jmethodID mid;
     static int broken;
-    int amp = (int)((lo > hi ? lo : hi) / 257u);
+    static unsigned logged, last_lo, last_hi;
+    int amp = (int)(((lo > hi ? lo : hi) + 256u) / 257u);
     JNIEnv *env;
-    if (!g_touch_shown || amp < 8) amp = 0;
+    if ((lo != last_lo || hi != last_hi) && logged < 12) {
+        fprintf(stderr, "[RUMBLE] device request left=%u right=%u amplitude=%d\n", lo, hi, amp);
+        last_lo = lo; last_hi = hi; logged++;
+    }
     if (amp > 255) amp = 255;
     if (broken) return;
     env = (JNIEnv *)SDL_AndroidGetJNIEnv();
