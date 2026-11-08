@@ -3945,11 +3945,20 @@ static void movement_rumble_step(const uint8_t *m, uint32_t self)
             && !MEM32(root + 0x98u + 15u * 4u);
         sample.scene = MEM32(flow + 0x104Cu);
         sample.action = MEM32(self + 0xE50u);
+        sample.boost_timer = MEM32(self + 0xE60u);
         memcpy(sample.position, m + self + 0xCA4u, sizeof sample.position);
         memcpy(&sample.speed, m + self + 0xCD4u, sizeof sample.speed);
         memcpy(&sample.vertical_speed, m + self + 0xCDCu, sizeof sample.vertical_speed);
     }
-    nv_android_movement_rumble(jsrf_movement_rumble_step(&state, &sample));
+    unsigned amplitude = jsrf_movement_rumble_step(&state, &sample);
+    static unsigned last_amplitude, logged;
+    if (amplitude != last_amplitude && amplitude && logged < 24) {
+        fprintf(stderr, "[MOVE-RUMBLE] action=%u boost=%u amplitude=%u\n",
+                sample.action, sample.boost_timer, amplitude);
+        logged++;
+    }
+    last_amplitude = amplitude;
+    nv_android_movement_rumble(amplitude);
 }
 #endif
 void sub_00080BD0(void)

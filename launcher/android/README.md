@@ -57,7 +57,8 @@ Phone vibration stops when the app pauses, is destroyed, or vibration is disable
 Long effects renew during input polling; zero strength cancels immediately.
 The CN movement extension adds gentle device feedback: moving on a rail
 uses amplitude 24/255, and an observed descending jump returning to ground
-uses 42/255 for about 65 ms. It follows player action states rather than
+uses 42/255 for about 65 ms. A successful paid boost starts with a
+120 ms kick at 64/255 and continues at 32/255 until its game timer ends. It follows player action states rather than
 button presses. The stronger of original game rumble and movement feedback
 wins. Spawning, teleports, scene/player changes, menus and long frame gaps
 reset movement history. It follows the existing “震动” switch.

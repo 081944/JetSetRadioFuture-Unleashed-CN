@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(prefix="jsrf-movement-rumble-") as folder:
         str(ROOT / "tools/cn_compat/test_movement_rumble.c"),
         str(ROOT / "port/android/movement_rumble.c"), "-lm", "-o", str(exe),
     ], check=True)
-    subprocess.run([str(exe)], check=True)
+    subprocess.run([str(exe), str(ROOT / "tools/cn_compat/fixtures/movement-thor-20261108.csv")], check=True)
 
 # Exercise the actual guest-RAM adapter too: player selection and pause/menu
 # gating must work before the pure event filter receives its sample.
@@ -39,6 +39,7 @@ void nv_android_movement_rumble(unsigned a) { amplitude = a; }
 '''
 source += adapter
 source += r'''
+enum { GROUND = 1, AIR = 2 };
 enum { ROOT = 0x300000, FLOW = 0x200000, PLAYER = 0x100000 };
 static void frame(unsigned action, float vertical) {
     MEM32(PLAYER + 0xE50) = action;
@@ -66,12 +67,16 @@ int main(void) {
     blocked = 1; frame(3, 0); assert(amplitude == 0); blocked = 0;
     MEM32(FLOW + 0x5C) = 14; frame(3, 0); assert(amplitude == 0);
     MEM32(FLOW + 0x5C) = 15;
-    frame(2, 0);
-    for (int i = 0; i < 10; ++i) frame(6, 2);
-    for (int i = 0; i < 10; ++i) frame(6, -2);
-    frame(2, 0); assert(amplitude == 42);
-    for (int i = 0; i < 5; ++i) frame(2, 0);
+    frame(GROUND, 0);
+    for (int i = 0; i < 10; ++i) frame(AIR, 2);
+    for (int i = 0; i < 10; ++i) frame(AIR, -2);
+    frame(GROUND, 0); assert(amplitude == 42);
+    for (int i = 0; i < 5; ++i) frame(GROUND, 0);
     assert(amplitude == 0);
+    MEM32(PLAYER + 0xE60) = 180;
+    frame(GROUND, 0); assert(amplitude == 64);
+    MEM32(PLAYER + 0xE60) = 0;
+    frame(GROUND, 0); assert(amplitude == 0);
     free(ram);
     puts("PASS: actual guest adapter selects local player, rejects NPC/menu/loading/interlock, reads grind and landing fields");
 }

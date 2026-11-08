@@ -5,8 +5,9 @@
 unsigned jsrf_movement_rumble_step(JsrfMovementRumble *s,
                                   const JsrfMovementSample *p)
 {
-    /* +E50's dispatch table: 2 = ground (99CA0), 3 = rail (97CB0),
-     * 6 = airborne (98CF0). +CD4 is forward speed, +CDC vertical speed. */
+    /* Verified on Thor: normal jump 1 -> 2 -> 1; 3 follows a rail.
+     * 0/1 are ground, 2 is normal air, 6 is special air. +E60 is the
+     * successful boost timer (set only after the game pays the can cost). */
     if (!p->enabled || !p->player || !isfinite(p->now)
         || !isfinite(p->speed) || !isfinite(p->vertical_speed)
         || !isfinite(p->position[0]) || !isfinite(p->position[1])
@@ -25,25 +26,41 @@ unsigned jsrf_movement_rumble_step(JsrfMovementRumble *s,
         }
         if (distance2 > 80.0f * 80.0f) continuous = 0;
     }
+    int air = p->action == 2 || p->action == 6;
+    int previous_air = s->previous.action == 2 || s->previous.action == 6;
+    int ground = p->action <= 1;
     if (!continuous) {
         memset(s, 0, sizeof *s);
-    } else if (p->action == 6) {
-        if (s->previous.action != 6) {
-            s->jump_armed = s->previous.action == 2 || s->previous.action == 3;
+    } else if (air) {
+        if (!previous_air) {
+            s->jump_armed = s->previous.action <= 1 || s->previous.action == 3;
             s->air_since = p->now;
             s->descending = 0;
         }
         if (p->vertical_speed < -0.2f) s->descending = 1;
         s->landing_until = 0;
     } else {
-        if (p->action == 2 && s->previous.action == 6 && s->jump_armed
+        if (ground && previous_air && s->jump_armed
             && s->descending && p->now - s->air_since >= 0.10)
             s->landing_until = p->now + 0.065;
         s->jump_armed = s->descending = 0;
-        if (p->action != 2) s->landing_until = 0;
+        if (!ground) s->landing_until = 0;
+    }
+    if (continuous && !s->previous.boost_timer && p->boost_timer) {
+        s->boost_active = 1;
+        s->boost_kick_until = p->now + 0.12;
+    }
+    if (!p->boost_timer || p->action > 7) {
+        s->boost_active = 0;
+        s->boost_kick_until = 0;
     }
     s->previous = *p;
     s->ready = 1;
-    if (p->action == 3 && fabsf(p->speed) > 0.2f) return 24;
-    return p->now < s->landing_until ? 42 : 0;
+    unsigned amplitude = p->action == 3 && fabsf(p->speed) > 0.2f ? 24 : 0;
+    if (p->now < s->landing_until) amplitude = 42;
+    if (s->boost_active) {
+        unsigned boost = p->now < s->boost_kick_until ? 64 : 32;
+        if (boost > amplitude) amplitude = boost;
+    }
+    return amplitude;
 }
