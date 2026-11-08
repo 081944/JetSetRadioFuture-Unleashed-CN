@@ -55,6 +55,14 @@ such as AYN Thor expose built-in buttons as a controller but their motor through
 the device vibrator. SDL also forwards rumble to a controller's own motors.
 Phone vibration stops when the app pauses, is destroyed, or vibration is disabled.
 Long effects renew during input polling; zero strength cancels immediately.
+The CN movement extension adds gentle device feedback: moving on a rail
+uses amplitude 24/255, and an observed descending jump returning to ground
+uses 42/255 for about 65 ms. It follows player action states rather than
+button presses. The stronger of original game rumble and movement feedback
+wins. Spawning, teleports, scene/player changes, menus and long frame gaps
+reset movement history. It follows the existing “震动” switch.
+Device effects last at most 250 ms and renew while requested, so a stalled
+input loop cannot leave the motor running for seconds.
 Phones without amplitude control use Android's default amplitude; devices
 without a vibrator continue without vibration.
 
@@ -63,6 +71,8 @@ rumble methods with Android test doubles, including renewal, cancellation,
 late engine requests, resume and Android 10/12 service selection. This does
 not replace checking motor behavior on a phone. The API behavior follows
 Android's [Vibrator reference](https://developer.android.com/reference/android/os/Vibrator).
+`python tools/cn_compat/test_movement_rumble.py` covers movement event sequences,
+landing debounce and reset conditions against the actual C implementation.
 
 Android-specific choices, all in `port/` and `launcher/android/`:
 

@@ -30,6 +30,7 @@
 #include "android/character_switch.h"
 static double jsrf_now(void);   /* defined further down */
 #ifdef __ANDROID__
+#include "android/movement_rumble.h"
 static int character_world_available(void);
 #endif
 
@@ -3922,12 +3923,44 @@ void sub_000585E0(void)
  * the "get close to her and pull the Right Trigger" path. JSRF_TALK_LOG=1
  * logs every change of those fields, per character, with the position. */
 extern void sub_00080BD0_gen(void);
+#ifdef __ANDROID__
+static void movement_rumble_step(const uint8_t *m, uint32_t self)
+{
+    static JsrfMovementRumble state;
+    extern void nv_android_movement_rumble(unsigned amplitude);
+    uint32_t root = MEM32(0x22FCE0u);
+    if (root < 0x10000u || root > (64u << 20) - 0x8000u) return;
+    if (MEM32(root + 0x98u + 0x2Cu * 4u) != self) return;
+    JsrfMovementSample sample = {0};
+    uint32_t flow = MEM32(root + 0x98u + 9u * 4u);
+    sample.now = jsrf_now();
+    sample.player = self;
+    sample.enabled = self >= 0x10000u && self <= (64u << 20) - 0x1200u
+        && flow >= 0x10000u && flow <= (64u << 20) - 0x1064u
+        && character_world_available() && !jsrf_character_blocks_input();
+    if (sample.enabled) {
+        sample.enabled = MEM32(flow + 0x5Cu) == 15
+            && !MEM32(root + 0x98u + 13u * 4u)
+            && !MEM32(root + 0x98u + 14u * 4u)
+            && !MEM32(root + 0x98u + 15u * 4u);
+        sample.scene = MEM32(flow + 0x104Cu);
+        sample.action = MEM32(self + 0xE50u);
+        memcpy(sample.position, m + self + 0xCA4u, sizeof sample.position);
+        memcpy(&sample.speed, m + self + 0xCD4u, sizeof sample.speed);
+        memcpy(&sample.vertical_speed, m + self + 0xCDCu, sizeof sample.vertical_speed);
+    }
+    nv_android_movement_rumble(jsrf_movement_rumble_step(&state, &sample));
+}
+#endif
 void sub_00080BD0(void)
 {
     static struct { uint32_t obj, f308, f2f8, f2dc, f2e0; } seen[16];
     const uint8_t *m = (const uint8_t *)g_xbox_mem_offset;
     uint32_t self = g_ecx;
     sub_00080BD0_gen();
+#ifdef __ANDROID__
+    movement_rumble_step(m, self);
+#endif
     if (evt_on()) jsrf_evt_char(self);
     if (ev_log_on() && self >= 0x10000u && self < (64u << 20)) {
         uint32_t f308 = *(const uint32_t *)(m + self + 0x308u);

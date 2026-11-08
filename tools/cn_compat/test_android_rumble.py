@@ -58,11 +58,11 @@ source += r'''
         rumble(255); assert vibrator.calls == 0;
         setPhoneRumbleEnabled(true);
         rumble(128); assert vibrator.calls == 1 && vibrator.last.amplitude == 128;
-        assert vibrator.last.duration == 10000;
+        assert vibrator.last.duration == 250;
         Clock.now += 50; rumble(240); assert vibrator.calls == 1;
         Clock.now += 50; rumble(240); assert vibrator.calls == 2;
-        Clock.now += 7900; rumble(240); assert vibrator.calls == 2;
-        Clock.now += 100; rumble(240); assert vibrator.calls == 3;
+        Clock.now += 140; rumble(240); assert vibrator.calls == 2;
+        Clock.now += 10; rumble(240); assert vibrator.calls == 3;
         rumble(0); assert !vibrator.running && vibrator.cancels == 1;
         rumble(0); assert vibrator.cancels == 1;
         rumble(200); assert vibrator.calls == 4;

@@ -418,7 +418,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
         long now = android.os.SystemClock.elapsedRealtime();
         if (a == 0 && sRumbleAmplitude == 0) return;
         if (a > 0 && sRumbleAmplitude > 0) {
-            if (Math.abs(a - sRumbleAmplitude) < 20 && now - sRumbleSent < 8000) return;
+            if (Math.abs(a - sRumbleAmplitude) < 20 && now - sRumbleSent < 150) return;
             if (now - sRumbleSent < 100) return;
         }
         try {
@@ -433,7 +433,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
             }
             if (v == null || !v.hasVibrator()) return;
             if (a == 0) v.cancel();
-            else v.vibrate(VibrationEffect.createOneShot(10000,
+            else v.vibrate(VibrationEffect.createOneShot(250,
                       v.hasAmplitudeControl() ? a : VibrationEffect.DEFAULT_AMPLITUDE));
             if (a > 0 && sRumbleLogs++ < 12)
                 Log.i("JSRF", "[RUMBLE] device motor amplitude=" + a

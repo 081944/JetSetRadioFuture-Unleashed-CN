@@ -25,6 +25,9 @@
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
+#include <time.h>
+#include <stdatomic.h>
+#include <stdint.h>
 #include <sys/stat.h>
 #include <android/log.h>
 #include <android/native_window_jni.h>
@@ -386,6 +389,23 @@ Java_com_jumatt_jsrfunleashed_JsrfActivity_nativePerformanceStats(JNIEnv *env, j
  * long effects and serializes lifecycle cancellation with engine requests. */
 void *SDL_AndroidGetJNIEnv(void);
 void *SDL_AndroidGetActivity(void);
+int nv_window_pref_vibration(void);
+/* One coherent amplitude/deadline value, also safe if input is polled by
+ * another guest thread while the player's frame update publishes it. */
+static _Atomic uint64_t g_movement_request;
+static uint64_t rumble_now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+void nv_android_movement_rumble(unsigned amplitude);
+void nv_android_movement_rumble(unsigned amplitude)
+{
+    uint64_t request = ((rumble_now_ms() + 150u) << 8)
+        | (amplitude > 255u ? 255u : amplitude);
+    atomic_store_explicit(&g_movement_request, request, memory_order_relaxed);
+}
 void nv_android_rumble(unsigned lo, unsigned hi);
 void nv_android_rumble(unsigned lo, unsigned hi)
 {
@@ -395,6 +415,12 @@ void nv_android_rumble(unsigned lo, unsigned hi)
     static unsigned logged, last_lo, last_hi;
     int amp = (int)(((lo > hi ? lo : hi) + 256u) / 257u);
     JNIEnv *env;
+    /* Keep original impacts intact. Movement is a short-lived device-only
+     * layer, so it cannot replace the game's retained controller strengths. */
+    uint64_t movement = atomic_load_explicit(&g_movement_request, memory_order_relaxed);
+    if (nv_window_pref_vibration() && rumble_now_ms() < (movement >> 8)
+        && (movement & 255u) > (unsigned)amp)
+        amp = (int)(movement & 255u);
     if ((lo != last_lo || hi != last_hi) && logged < 12) {
         fprintf(stderr, "[RUMBLE] device request left=%u right=%u amplitude=%d\n", lo, hi, amp);
         last_lo = lo; last_hi = hi; logged++;

@@ -201,6 +201,7 @@ if(ANDROID)
         android/jsrf_android.c
         android/map_snapshot.c
         android/character_switch.c
+        android/movement_rumble.c
         vk_probe.c
         vk_driver_probe.c
         vk_demo.c
