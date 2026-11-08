@@ -27,6 +27,33 @@
       },
       "versions": [
         {
+          "version": "0.6.9",
+          "buildVersion": "0.6.9",
+          "date": "2026-11-07T18:19:34Z",
+          "localizedDescription": "Vibration as on the console (both motors, at the right strength), and in photo mode no spray can stays stuck to the screen.",
+          "downloadURL": "https://github.com/JuMatt/JetSetRadioFuture-Unleashed/releases/download/v0.6.9/JSRF-Unleashed-iOS.ipa",
+          "size": 13411339,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.6.8",
+          "buildVersion": "0.6.8",
+          "date": "2026-11-05T10:06:00Z",
+          "localizedDescription": "No more stutter when a map starts: textures go to the graphics chip as they are, and more sound is kept in hand.",
+          "downloadURL": "https://github.com/JuMatt/JetSetRadioFuture-Unleashed/releases/download/v0.6.8/JSRF-Unleashed-iOS.ipa",
+          "size": 13412333,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "0.6.7",
+          "buildVersion": "0.6.7",
+          "date": "2026-11-04T13:32:14Z",
+          "localizedDescription": "Vibration, as on the console: a controller vibrates as the game asks, and with the on-screen controls the iPhone itself. Turn it off in the settings.",
+          "downloadURL": "https://github.com/JuMatt/JetSetRadioFuture-Unleashed/releases/download/v0.6.7/JSRF-Unleashed-iOS.ipa",
+          "size": 13406655,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.6.6",
           "buildVersion": "0.6.6",
           "date": "2026-11-02T15:38:42Z",

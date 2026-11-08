@@ -1,12 +1,16 @@
 package com.jumatt.jsrfunleashed;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.hardware.input.InputManager;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.Build;
 import android.graphics.Color;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.Display;
@@ -49,6 +53,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
     static native void nativeSetPerformanceOverlay(boolean on);
     static native String nativePerformanceStats();
     static native void nativeSetControllerMapping(boolean swapTriggers, boolean nintendo);
+    static native void nativeSetVibration(boolean on);
     static native String nativeVersion();
     static native void nativeLog(String line);
 
@@ -61,6 +66,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
     private DisplayManager mDisplays;
     private SecondaryMapPresentation mMapDisplay;
     private boolean mResumed;
+    private boolean mPhoneRumbleWanted;
     private final SurfaceHolder.Callback mVulkanSurfaceCallback = new SurfaceHolder.Callback() {
         @Override public void surfaceCreated(SurfaceHolder holder) { publishVulkanSurface(holder); }
         @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { publishVulkanSurface(holder); }
@@ -116,6 +122,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
     @Override protected void onResume() {
         super.onResume();
         mResumed = true;
+        updatePhoneRumble();
         if (mLayout != null) restoreFullscreen();
         if (mSurface != null) publishVulkanSurface(mSurface.getHolder());
         updateMapDisplay();
@@ -124,6 +131,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
     @Override
     protected void onPause() {
         mResumed = false;
+        setPhoneRumbleEnabled(false);
         if (mLayout != null) nativeVulkanSurface(null);
         closeMapDisplay();
         if (mPad != null) mPad.reset();
@@ -163,6 +171,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
 
     @Override
     protected void onDestroy() {
+        setPhoneRumbleEnabled(false);
         if (mSurface != null) mSurface.getHolder().removeCallback(mVulkanSurfaceCallback);
         closeMapDisplay();
         if (mDisplays != null) mDisplays.unregisterDisplayListener(this);
@@ -274,6 +283,8 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
         }
         boolean want = !pad && touchPref();
         mPad.setControls(want);
+        mPhoneRumbleWanted = want;
+        updatePhoneRumble();
         said.append("[PAD] Android: on-screen controls ").append(pad ? "hidden (a controller)" : want ? "shown" : "hidden (the setting)");
         String line = said.toString();
         if (!line.equals(mPadsSaid)) {
@@ -304,6 +315,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
         final boolean touch = touchPref();
         final int rcam = nativeRstickCamera();
         final int scale = Settings.get(this, "scale", 2);
+        final boolean vib = Settings.get(this, "vibration", 1) != 0;
         String[] items = {
             "宽屏显示：" + (wide ? "开" : "关"),
             "屏幕虚拟按键：" + (touch ? "显示" : "隐藏"),
@@ -318,8 +330,9 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
             "切换角色",
             "操作说明",
             "显示 CPU/GPU 耗时：" + (mShowFrameTimes ? "开" : "关"),
+            "震动：" + (vib ? "开" : "关"),
         };
-        final int[] actions=new int[] {0,1,2,3,4,5,6,12,7,8,9,10,11};
+        final int[] actions=new int[] {0,1,2,3,4,5,13,6,12,7,8,9,10,11};
         String[] visibleItems=new String[actions.length];
         for (int i=0;i<actions.length;i++) visibleItems[i]=items[actions[i]];
         mPad.reset();
@@ -371,6 +384,11 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
                     characters.setView(new CharacterSwitchBar(this,characters::dismiss));
                     characters.show();
                     break;
+                case 13:
+                    Settings.set(this, "vibration", vib ? 0 : 1);
+                    nativeSetVibration(!vib);
+                    updatePhoneRumble();
+                    break;
                 default:
                     showControls();
                     break;
@@ -378,6 +396,51 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
             })
             .setNegativeButton("关闭", null)
             .show();
+    }
+
+    private void updatePhoneRumble() {
+        setPhoneRumbleEnabled(mResumed && mPhoneRumbleWanted
+                && Settings.get(this, "vibration", 1) != 0);
+    }
+
+    private static boolean sPhoneRumbleEnabled;
+    private static int sRumbleAmplitude;
+    private static long sRumbleSent;
+
+    private static synchronized void setPhoneRumbleEnabled(boolean enabled) {
+        sPhoneRumbleEnabled = enabled;
+        if (!enabled) rumble(0);
+    }
+
+    /* Renew long effects from input polling. Serializing with lifecycle
+     * cancellation prevents late engine requests from restarting the motor. */
+    static synchronized void rumble(int amplitude) {
+        int a = sPhoneRumbleEnabled ? Math.max(0, Math.min(255, amplitude)) : 0;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (a == 0 && sRumbleAmplitude == 0) return;
+        if (a > 0 && sRumbleAmplitude > 0) {
+            if (Math.abs(a - sRumbleAmplitude) < 20 && now - sRumbleSent < 8000) return;
+            if (now - sRumbleSent < 100) return;
+        }
+        try {
+            Context ctx = org.libsdl.app.SDL.getContext();
+            if (ctx == null) return;
+            Vibrator v;
+            if (Build.VERSION.SDK_INT >= 31) {
+                VibratorManager vm = (VibratorManager) ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                v = vm != null ? vm.getDefaultVibrator() : null;
+            } else {
+                v = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (v == null || !v.hasVibrator()) return;
+            if (a == 0) v.cancel();
+            else v.vibrate(VibrationEffect.createOneShot(10000,
+                      v.hasAmplitudeControl() ? a : VibrationEffect.DEFAULT_AMPLITUDE));
+            sRumbleAmplitude = a;
+            sRumbleSent = now;
+        } catch (RuntimeException t) {
+            Log.w("JSRF", "Phone vibration unavailable", t);
+        }
     }
 
     /* The map selector: straight to a map, to skate it freely. */

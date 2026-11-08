@@ -10,6 +10,91 @@ its version. Downloads are on the
 [Releases](https://github.com/JuMatt/JetSetRadioFuture-Unleashed/releases)
 page.
 
+## 0.6.9 — 7 November 2026
+
+Vibration as the console had it, and photo mode put right: the whole HUD
+hides on Windows and Linux, and no spray can stays stuck to the screen. Every
+platform is new in 0.6.9.
+
+- **Vibration, as on the Xbox.** Two mistakes between the game and the pad:
+  - The two motor speeds were read two bytes too early in the request the
+    game hands to the controller. What reached the pad as the left motor was
+    always 0, the game's left motor arrived as the right (the small, light
+    one), and the game's right motor never arrived at all. Hence the reports
+    of feeling a car crash and nothing else.
+  - The game gives its rumble library strengths from 0 to 65535 where it
+    expects 0 to 10000. On the console the processor's 32-bit arithmetic
+    wraps, and that wrap is the rumble players felt; the recompiled code
+    didn't wrap the same way, so full strength came out at about half and a
+    fading rumble as noise. It is now worked out exactly as on the console.
+- **Photo mode, Windows and Linux: Y (L on a keyboard) hides the whole HUD**
+  — the health bar, the spray-can counter, the gauge — and in widescreen
+  the HUD sits at the screen's edges again instead of in the middle 4:3.
+  Both find the HUD by recognising its texture from a fingerprint measured on
+  a Mac; since 0.6.2 Windows and Linux computed that fingerprint with a
+  faster method that gives other values, so the HUD was never recognised
+  there. The fingerprint is now made the same way on every machine. Thanks to
+  the players who reported it with a video.
+- **Photo mode: no more spray can stuck to the screen.** A can you have just
+  picked up flies to the counter, and the game places it from the camera —
+  pinned to the screen like the HUD, though not part of it. Frozen there, it
+  hung in front of whatever the photo camera turned to. Once the camera turns,
+  anything that stays pinned to the screen that way is now left out of the
+  picture (the HUD itself still comes and goes with Y).
+  `RECOMP_PHOTO_PINNED=0`: as before.
+- Tested on a Mac (Shibuya Terminal: every rumble request the game makes
+  logged and checked against the console's arithmetic; photo mode right after
+  picking up a can, HUD on and off, the camera turned) and on Linux (the
+  HUD's texture recognised, its pieces moved to the screen's edge in
+  widescreen).
+
+## 0.6.8 — 5 November 2026
+
+No more stutter when a map starts. Every platform is new in 0.6.8.
+
+- **Map loads no longer stutter.** A map's first frame uploads a few dozen
+  new textures at once, nearly all of them DXT-compressed. On the Mac and
+  iPhone (Metal) every one was decompressed on the processor first: on an
+  iPhone 16 Pro entering Shibuya Terminal that froze one frame for 51 ms, and
+  the sound stuttered for a moment; on an M2 Pro, 48 and 79 ms. Metal now
+  hands them to the GPU as they are (BC1, BC2, BC3) wherever the GPU has
+  those formats — every Apple silicon Mac, and iPhones and iPads that report
+  it — as OpenGL already did on Windows and Linux. Measured on the Mac: no
+  texture stall at all on entering Shibuya Terminal, and the same picture.
+  `RECOMP_MTL_DXT=0`: decompressed as before.
+- **Where textures still have to be decompressed** (an iPhone without those
+  formats, most Android GPUs), a big one is now shared out among up to four
+  processor cores: about 40% less time on a map load (`RECOMP_DXT_THREADS=1`:
+  one core, as before).
+- **More sound in hand on iPhone and Android:** 80 ms buffered ahead of the
+  speaker instead of 40, so a long frame no longer drains it audibly
+  (`RECOMP_APU_RING_MS` still sets it).
+- Tested on a Mac (Shibuya Terminal, compressed textures on and off, the
+  picture compared). The iPhone, Android, Windows and Linux: built and
+  checked, not run.
+
+## 0.6.7 — 4 November 2026
+
+Vibration, as on the console. Every platform is new in 0.6.7.
+
+- **Vibration on every platform.** The game drives the Xbox pad's two
+  motors — a heavy one and a light one — and those now reach whatever you
+  play with. On the Mac and iPhone, a controller's own haptics through Core
+  Haptics (DualSense, DualShock 4, Xbox Series; macOS 11 and iOS 14 on): one
+  long continuous pattern turned up and down as the game asks, its strength
+  the stronger motor and its sharpness the light motor's share. On Windows,
+  Linux and Android, the controller's motors through SDL, now with a
+  DualSense or DualShock 4 over Bluetooth too (SDL's extended reports, which
+  stay on until the controller is switched off; `JSRF_PS_RUMBLE=0` leaves
+  them off), and a long rumble no longer stops after a second. Playing with
+  the on-screen controls, the iPhone (its Taptic Engine) or the Android phone
+  vibrates itself.
+- **It can be turned off:** **Controls › Vibration** on the Mac and Windows,
+  **Vibration** in the settings on iPhone and Android, `vibration=0` in the
+  settings file on Linux.
+- Tested on an iPhone. Built and checked
+  for every platform; Windows, Linux and Android not run.
+
 ## 0.6.6 — 2 November 2026
 
 A map selector. Every platform is new in 0.6.6.

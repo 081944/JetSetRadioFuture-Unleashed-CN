@@ -12,7 +12,7 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
-    <!-- Controllers' rumble, through SDL. -->
+    <!-- Controller rumble through SDL and the phone's own game vibration. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application

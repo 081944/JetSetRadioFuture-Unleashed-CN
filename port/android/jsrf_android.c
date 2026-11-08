@@ -381,6 +381,53 @@ Java_com_jumatt_jsrfunleashed_JsrfActivity_nativePerformanceStats(JNIEnv *env, j
     return (*env)->NewStringUTF(env, text);
 }
 
+/* ---- vibration: the phone's own, with the on-screen controls ------------
+ * Input polling forwards retained strengths. Java throttles changes, renews
+ * long effects and serializes lifecycle cancellation with engine requests. */
+void *SDL_AndroidGetJNIEnv(void);
+void *SDL_AndroidGetActivity(void);
+void nv_android_rumble(unsigned lo, unsigned hi);
+void nv_android_rumble(unsigned lo, unsigned hi)
+{
+    static jclass cls;
+    static jmethodID mid;
+    static int broken;
+    int amp = (int)((lo > hi ? lo : hi) / 257u);
+    JNIEnv *env;
+    if (!g_touch_shown || amp < 8) amp = 0;
+    if (amp > 255) amp = 255;
+    if (broken) return;
+    env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+    if (!env) return;
+    if (!mid) {
+        jobject act = (jobject)SDL_AndroidGetActivity();
+        jclass c;
+        if (!act) return;
+        c = (*env)->GetObjectClass(env, act);
+        if (!c) {
+            (*env)->DeleteLocalRef(env, act);
+            (*env)->ExceptionClear(env);
+            return;
+        }
+        cls = (jclass)(*env)->NewGlobalRef(env, c);
+        (*env)->DeleteLocalRef(env, c);
+        (*env)->DeleteLocalRef(env, act);
+        if (!cls) { (*env)->ExceptionClear(env); return; }
+        mid = (*env)->GetStaticMethodID(env, cls, "rumble", "(I)V");
+        if (!mid) { (*env)->ExceptionClear(env); broken = 1; return; }
+    }
+    (*env)->CallStaticVoidMethod(env, cls, mid, (jint)amp);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
+/* The settings' Vibration (the file is written by the Java side). */
+void nv_window_note_vibration(int on);
+JNIEXPORT void JNICALL Java_com_jumatt_jsrfunleashed_JsrfActivity_nativeSetVibration(JNIEnv *env, jclass cls, jboolean on)
+{
+    (void)env; (void)cls;
+    nv_window_note_vibration(on ? 1 : 0);
+}
+
 /* A line for the log, from the Java side. */
 JNIEXPORT void JNICALL
 Java_com_jumatt_jsrfunleashed_JsrfActivity_nativeSetControllerMapping(

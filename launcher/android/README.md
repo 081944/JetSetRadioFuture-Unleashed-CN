@@ -48,6 +48,22 @@ GPU queries are asynchronous (Vulkan timestamps, or
 show `--`; a pending GPU reading shows `…`. Turning both switches off disables
 performance sampling.
 
+“震动” defaults to on and persists in `files/settings` as `vibration=1`.
+With the on-screen controls shown and no controller connected, the game's
+two motor strengths drive the phone vibrator using the stronger motor.
+With a controller connected, SDL drives that controller's motors instead.
+Phone vibration stops when the app pauses, is destroyed, the touch controls
+are hidden, a controller connects, or the vibration option is disabled.
+Long effects renew during input polling; zero strength cancels immediately.
+Phones without amplitude control use Android's default amplitude; devices
+without a vibrator continue without vibration.
+
+`python tools/cn_compat/test_android_rumble.py` exercises the actual Java
+rumble methods with Android test doubles, including renewal, cancellation,
+late engine requests, resume and Android 10/12 service selection. This does
+not replace checking motor behavior on a phone. The API behavior follows
+Android's [Vibrator reference](https://developer.android.com/reference/android/os/Vibrator).
+
 Android-specific choices, all in `port/` and `launcher/android/`:
 
 - `-fsigned-char`: plain `char` is signed on x86 and on Apple's arm64, where
