@@ -25,7 +25,17 @@ def inspect(name, data):
             or parts[:2] == ['port', 'recomp']
             or path.name.lower() in {'cn_profile.h', 'cn_codegen.sha256'}):
         raise ValueError(f'Local/generated path: {name}')
-    if path.suffix.lower() not in TEXT_SUFFIXES and path.name not in {'.gitignore', 'LICENSE', 'NOTICE'}:
+    # Reviewed, address-free test telemetry. Do not allow arbitrary CSV files
+    # or free text in this fixture: local logs and game assets stay rejected.
+    number = rb'-?\d+(?:\.\d+)?'
+    movement_fixture = (
+        path.as_posix() == 'tools/cn_compat/fixtures/movement-thor-20261108.csv'
+        and re.fullmatch(
+            rb'time,action,y,speed,vertical_speed,boost_timer,cans\r?\n'
+            + rb'(?:\d+(?:\.\d+)?,\d+,' + number + rb',' + number
+            + rb',' + number + rb',\d+,\d+\r?\n)+', data) is not None)
+    if (path.suffix.lower() not in TEXT_SUFFIXES
+            and path.name not in {'.gitignore', 'LICENSE', 'NOTICE'} and not movement_fixture):
         raise ValueError(f'Non-source extension requires review: {name}')
     if len(data) > 2_000_000 or b'\0' in data:
         raise ValueError(f'Binary/oversized new blob: {name}')
