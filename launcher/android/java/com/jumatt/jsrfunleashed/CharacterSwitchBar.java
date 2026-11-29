@@ -68,7 +68,7 @@ final class CharacterSwitchBar extends LinearLayout {
             final int target=id;
             View button;
             if (floating) {
-                button=new CharacterBubble(context,new File(context.getExternalFilesDir(null),"game"),id);
+                button=new CharacterBubble(context,GameStorage.gameDir(context),id);
             } else {
                 Button named=new Button(context); named.setText(NAMES[id]); named.setTextSize(14);
                 button=named;

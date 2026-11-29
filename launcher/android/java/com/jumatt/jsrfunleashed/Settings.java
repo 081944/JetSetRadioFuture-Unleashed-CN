@@ -23,7 +23,7 @@ final class Settings {
     private Settings() {}
 
     static File file(Context c) {
-        return new File(c.getExternalFilesDir(null), "settings");
+        return new File(GameStorage.dataDir(c), "settings");
     }
 
     static int get(Context c, String key, int def) {

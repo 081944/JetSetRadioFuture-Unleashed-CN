@@ -40,12 +40,13 @@ public class SetupActivity extends Activity {
 
     private TextView mStatus;
     private ProgressBar mBar;
-    private Button mPick, mCheck;
+    private Button mAccess, mPick, mCheck;
     private volatile boolean mCancel;
     private boolean mBusy;
+    private boolean mLaunched;
 
     private File gameDir() {
-        return new File(getExternalFilesDir(null), "game");
+        return GameStorage.gameDir(this);
     }
 
     static boolean isGame(File d) {
@@ -57,7 +58,9 @@ public class SetupActivity extends Activity {
         super.onCreate(state);
         File g = gameDir();
         boolean found = isGame(g);
-        Log.i("JSRF", "game folder " + g + ": " + (found ? "the game is there"
+        boolean access = GameStorage.hasAllFilesAccess(this);
+        Log.i("JSRF", "game folder " + g + " (allFilesAccess=" + access + "): "
+              + (found ? "the game is there"
               : "no game (folder " + (g.isDirectory() ? "exists" : "missing")
                 + ", default.xbe " + (new File(g, "default.xbe").isFile() ? "yes" : "no")
                 + ", Media " + (new File(g, "Media").isDirectory() ? "yes" : "no") + ")"));
@@ -66,6 +69,27 @@ public class SetupActivity extends Activity {
             return;
         }
         showSetup();
+        if (!access) {
+            Log.i("JSRF", "No local game and All files access not granted; opening permission page for " + GameStorage.GAMES_ROOT);
+            status("Grant All files access to load game files from " + GameStorage.GAMES_ROOT + "/<folder>/ (titleid.txt = " + GameStorage.TITLE_ID + ").");
+            GameStorage.openAllFilesAccessPage(this);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mLaunched || mBusy) return;
+        updateAccessButton();
+        if (isGame(gameDir())) {
+            startGame();
+        }
+    }
+
+    private void updateAccessButton() {
+        if (mAccess != null) {
+            mAccess.setVisibility(GameStorage.hasAllFilesAccess(this) ? View.GONE : View.VISIBLE);
+        }
     }
 
     private void startGame() {
@@ -79,6 +103,7 @@ public class SetupActivity extends Activity {
                    + "\n\nUse " + getString(R.string.supported_disc) + ".");
             return;
         }
+        mLaunched = true;
         startActivity(new Intent(this, JsrfActivity.class));
         finish();
     }
@@ -99,14 +124,18 @@ public class SetupActivity extends Activity {
         body.setPadding(0, dp(12), 0, dp(12));
         body.setText("This plays your own copy of Jet Set Radio Future: " + getString(R.string.supported_disc) + ". "
                 + "Game resources are extracted from your disc.\n\n"
-                + "Choose the disc image (.iso) of your copy: it is unpacked once into the app, "
-                + "which needs about 3 GB of free space.\n\n"
-                + "Or copy the extracted game folder (the one with default.xbe and Media in it) "
-                + "from a computer over USB, named \"game\", into:\n"
-                + "Android/data/" + getPackageName() + "/files/\n\n"
-                + "Your saves are kept in that folder too, so uninstalling the app deletes them: "
-                + "copy game/UDATA somewhere to keep them.");
+                + "Recommended: put your game folder under " + GameStorage.GAMES_ROOT + "/JetSetRadioFuture/ "
+                + "with a titleid.txt containing " + GameStorage.TITLE_ID + " and a \"game\" subfolder "
+                + "(containing default.xbe and Media), and grant All files access.\n\n"
+                + "Or choose the disc image (.iso) of your copy to unpack it (~3 GB free space), "
+                + "or place \"game\" in Android/data/" + getPackageName() + "/files/.");
         col.addView(body);
+
+        mAccess = new Button(this);
+        mAccess.setText("Grant All files access (/sdcard/Games)");
+        mAccess.setOnClickListener(v -> GameStorage.openAllFilesAccessPage(this));
+        col.addView(mAccess);
+        updateAccessButton();
 
         mPick = new Button(this);
         mPick.setText("Choose the disc image (.iso)");
@@ -194,7 +223,7 @@ public class SetupActivity extends Activity {
             return;
         }
         long need = pfd.getStatSize() + 200L * 1024 * 1024;
-        long free = getExternalFilesDir(null).getUsableSpace();
+        long free = GameStorage.dataDir(this).getUsableSpace();
         if (pfd.getStatSize() > 0 && free < need) {
             close(pfd);
             status(String.format("Not enough free space: unpacking needs about %.1f GB, "

@@ -83,7 +83,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
 
     @Override
     protected String[] getArguments() {
-        File data = getExternalFilesDir(null);
+        File data = GameStorage.dataDir(this);
         return new String[] {
             new File(data, "game").getAbsolutePath(),   /* default.xbe and Media/ */
             data.getAbsolutePath(),                      /* Logs/, settings, save/ */
@@ -197,7 +197,7 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
         if (target==null) { closeMapDisplay(); return; }
         if (mMapDisplay!=null && mMapDisplay.getDisplay().getDisplayId()==target.getDisplayId() && mMapDisplay.isShowing()) return;
         closeMapDisplay();
-        SecondaryMapPresentation next = new SecondaryMapPresentation(this,target,new File(getExternalFilesDir(null),"game"));
+        SecondaryMapPresentation next = new SecondaryMapPresentation(this,target,GameStorage.gameDir(this));
         try {
             next.show(); mMapDisplay=next;
             Log.i("JSRF-Map","Companion map on display "+target.getDisplayId());
