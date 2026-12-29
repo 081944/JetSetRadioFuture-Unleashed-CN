@@ -10,6 +10,65 @@ its version. Downloads are on the
 [Releases](https://github.com/JuMatt/JetSetRadioFuture-Unleashed/releases)
 page.
 
+## 0.6.11 — 14 December 2026 — Android only
+
+Better performance on Android, above all on 99th Street. The Mac, iPhone,
+Windows and Linux downloads are 0.6.10's, unchanged: this release carries
+them over, and they still say 0.6.10.
+
+- **The game and the renderer now work at the same time.** Each time the game
+  handed drawing commands over, it waited until everything handed over before
+  had been drawn, so the two took turns on two processor cores and a frame
+  cost both, one after the other. On the console the graphics chip answers at
+  once and the game goes on; now it does here too, and where the game really
+  has to wait for the picture it sleeps instead of spinning.
+  `RECOMP_NV2A_ASYNC=0`: in turns, as before.
+- **The game's own code runs lighter.** The recompiled code keeps the Xbox
+  processor's registers in variables that Android makes an app look up one by
+  one, about ten times in every function of the game. They are in one place
+  now: one lookup a function.
+- **Vertices reach the graphics driver without a new buffer for every draw**,
+  on phones whose driver has `EXT_buffer_storage` (`RECOMP_GL_STREAM=0`: as
+  before).
+- Measured in the Android emulator on a Mac, in the square where 99th Street
+  starts (about 1,000 draws a frame): 30 to 37 frames a second with 0.6.10,
+  a steady 60 now; without the limit of 60, 40 before and 80 to 88 now. With
+  the emulator's other graphics driver, which is slow at every call and has no
+  `EXT_buffer_storage`, 19 before and 22 now. Not yet measured on a phone,
+  where the gain will depend on the model and its driver.
+- Tested in the Android emulator: all 14 maps, skated through one after the
+  other; 99th Street and the garage, back and forth; the app left for the home
+  screen and come back to. No crash and no freeze, and 60 frames a second on
+  every map.
+
+## 0.6.10 — 13 November 2026
+
+Vibration on a controller on the Mac, and a better map selector. Every
+platform is new in 0.6.10.
+
+- **A DualSense (or any controller with haptics) now vibrates on the Mac.**
+  macOS refuses the kind of vibration player the port used for controllers —
+  "Couldn't communicate with a helper application", every time — and that one
+  refusal was final for the session, so a controller on the Mac never
+  vibrated. Controllers now get the plain kind, which macOS plays, with the
+  same strength changes; the iPhone's own vibration is unchanged. And a
+  vibration failure is no longer final: tried again after 1, 2, 4… up to 30
+  seconds. (As on the console, the game itself only vibrates when you take a
+  hit — a car, the police — checked against xemu.)
+- **The map selector has the garage**, entered as the game does, through its
+  character select.
+- **99th Street and Dogenzaka Hill without a gang race at the exit.** The
+  selector's maps are the after-story ones, where a rival gang's race sits
+  beside some of them, started by skating into its spot — on 99th Street the
+  Immortals', right by the way back to the garage. Those two maps now load
+  their chapter 6 version, which has none.
+- **No more menu text left over a map.** Choosing a map while the garage's
+  character select was open left its names and stat bars drawn over the next
+  map; the selector now waits until you are back in play.
+- Tested on a Mac: a DualSense vibrating in the game; the garage, 99th Street
+  asked for during the character select, then Dogenzaka Hill, every load
+  clean.
+
 ## 0.6.9 — 7 November 2026
 
 Vibration as the console had it, and photo mode put right: the whole HUD

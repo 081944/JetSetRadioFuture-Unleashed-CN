@@ -449,9 +449,12 @@ static native int nativeRstickCamera();            /* 0 off, 1 the camera, 2 tra
     private void pickMap() {
         String[] items = nativeMapNames();
         if (items == null) return;
-        // The native selector uses Stg10..Stg34 order, as do the CN place labels.
+        // Upstream 0.6.10 prepended Garage at index 0 ahead of Stg10..Stg34.
+        int stageOffset = (items.length > 0 && "Garage".equals(items[0])) ? 1 : 0;
         for (int i = 0; i < items.length; i++) {
-            String name = MapPlaceNames.forKind(i + 12);
+            String name = (i < stageOffset)
+                    ? MapPlaceNames.forKind(34)
+                    : MapPlaceNames.forKind((i - stageOffset) + 12);
             if (name != null) items[i] = name;
         }
         dialog().setTitle("前往地图")

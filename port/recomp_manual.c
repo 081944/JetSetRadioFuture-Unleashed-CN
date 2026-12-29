@@ -309,6 +309,16 @@ static void manual_sub_001A308E(void)
 
 recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
 {
+#if defined(__ANDROID__)
+    /* Every indirect call asks here first, and nearly every one is told no
+     * after a search of both tables: 6% of the game's thread in 99th Street.
+     * The answer for an address never changes, so a no is remembered (one
+     * word each, so threads need no lock; 0 is no address). Android only, as
+     * measured there. */
+    static uint32_t none[4096];
+    uint32_t *seen = &none[(xbox_va ^ (xbox_va >> 12)) & 4095u];
+    if (xbox_va && __atomic_load_n(seen, __ATOMIC_RELAXED) == xbox_va) return (recomp_func_t)0;
+#endif
     /*
      * TODO: Add your overrides here. Examples:
      *
@@ -341,6 +351,9 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
         }
     }
 
+#if defined(__ANDROID__)
+    __atomic_store_n(seen, xbox_va, __ATOMIC_RELAXED);
+#endif
     (void)xbox_va;
     return (recomp_func_t)0;
 }
@@ -2207,8 +2220,12 @@ void sub_00051FC0(void)
           if (r) want = r;
           if (flow != seen_flow || st != seen_st) { seen_flow = flow; seen_st = st; seen_t = pad_now(); }
           /* in play (15, or 31 just past the title), for a second at least
-           * (a flow can pass through 15 on its way), never the title's own */
-          if (want && (st == 15 || st == 31) && mi != 0x5Au && pad_now() - seen_t >= 1.0) {
+           * (a flow can pass through 15 on its way), never the title's own,
+           * nor a garage screen (missions 94..99 of a chapter: the character
+           * select and the like) -- left from one, its text and bars stayed
+           * drawn over the next map; the request waits until play */
+          if (want && (st == 15 || st == 31) && mi != 0x5Au
+              && !((mi & 0xFFFFu) >= 94u && (mi & 0xFFFFu) <= 99u) && pad_now() - seen_t >= 1.0) {
               photo_leave("a map was chosen");
               fprintf(stderr, "[MAP] t=%.1f flow %08X: state %u mission %08X -> mission %08X\n",
                       pad_now(), flow, st, *(uint32_t *)(m + flow + 0x58), want);
@@ -2502,10 +2519,33 @@ void sub_0013AA80(void)
 extern void xbox_nv2a_kick(void);
 extern void xbox_nv2a_hurry(int on);
 extern void xbox_nv2a_flush_wait(uint32_t register_base);
+extern int  xbox_nv2a_async(void);
 extern void sub_001912A0_gen(void);
+extern void sub_00191270_gen(void);
 extern void sub_0018E120(void);
 void sub_001912A0(void)
 {
+    if (xbox_nv2a_async()) {
+        /* KickOff without the wait (xbox_nv2a_async, xbox_memory_layout.c).
+         * Its usual way through, statement for statement, with a barrier
+         * where the flush was: what it wrote into the push buffer is there
+         * before PUT says so. The other way (flag 0x2000 at +8) has no flush
+         * and stays the game's own. */
+        uint8_t *m = (uint8_t *)g_xbox_mem_offset;
+        uint32_t dev = g_ecx, flags = *(uint32_t *)(m + dev + 8);
+        if (!(flags & 0x2000u) && *(uint32_t *)(m + 0x0019DED0u) == 0) {
+            uint32_t at = *(uint32_t *)(m + ((flags & 4u) ? dev + 0x35Cu : dev));
+            uint32_t chan = *(uint32_t *)(m + dev + 0x2264u);
+            __atomic_store_n((uint32_t *)(m + chan + 0x40u), at & 0x3FFFFFFu, __ATOMIC_RELEASE);
+            *(uint32_t *)(m + dev + 0x2Cu) = at;
+            g_eax = 0;                  /* [0x19DED0], as it leaves it */
+            g_ecx = dev;
+            g_edx = dev;
+            g_esp += 4;
+            xbox_nv2a_kick();
+            return;
+        }
+    }
     static int flush_wait = -1;
     if (flush_wait < 0) {
         const char *v = jsrf_getenv("RECOMP_NV2A_FLUSH_WAIT");
@@ -2550,6 +2590,50 @@ void sub_001912A0(void)
     }
     POP32(g_esp, g_ecx);
     g_esp += 4;
+}
+
+/* ---- sub_00191440: D3D's wait for a fence (BlockOnTime) --------------------
+ *
+ * Argument 1 is the fence, +0x34 of the device points at the semaphore the GPU
+ * writes and +0x30 is the next one to hand out. Asked about that one itself,
+ * D3D puts it into the push buffer and kicks (sub_00191390, flags 0) before it
+ * waits: so does this. */
+extern void xbox_nv2a_fence_wait(const uint32_t *sem, uint32_t now, uint32_t t);
+extern void sub_00191390(void);
+extern void sub_00191440_gen(void);
+void sub_00191440(void)
+{
+    if (xbox_nv2a_async()) {
+        uint8_t *m = (uint8_t *)g_xbox_mem_offset;
+        uint32_t dev = *(uint32_t *)(m + 0x0019DCE0u), t = GARG(1);
+        if (t == *(uint32_t *)(m + dev + 0x30u)) {
+            g_esp -= 4; *(uint32_t *)(m + g_esp) = 0;
+            g_esp -= 4; *(uint32_t *)(m + g_esp) = 0x0019146Fu;
+            sub_00191390();                     /* stdcall: takes its argument off */
+        }
+        xbox_nv2a_fence_wait((const uint32_t *)(m + *(uint32_t *)(m + dev + 0x34u)),
+                             *(uint32_t *)(m + dev + 0x30u), t);
+    }
+    sub_00191440_gen();
+}
+
+/* ---- sub_00191270: the flush alone -----------------------------------------
+ *
+ * KickOff's first half, for writes into a push buffer already handed over
+ * (the make-space path marks the point it waits for that way): set the flush
+ * bit, spin until it clears. A barrier does what it is for. */
+void sub_00191270(void)
+{
+    if (xbox_nv2a_async()) {
+        uint8_t *m = (uint8_t *)g_xbox_mem_offset;
+        uint32_t regs = *(uint32_t *)(m + *(uint32_t *)(m + 0x0019DCE0u) + 0x2268u);
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+        g_eax = regs;
+        g_ecx = *(uint32_t *)(m + regs + 0x100410u) | 0x10000u;
+        g_esp += 4;
+        return;
+    }
+    sub_00191270_gen();
 }
 
 /* ---- sub_00194210: D3D's PGRAPH interrupt handler --------------------------
